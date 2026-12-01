@@ -77,6 +77,13 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.decorateRequest("user", null);
   app.decorateRequest("authVia", null);
   app.decorateRequest("renewSession", null);
+  // A request with no body has no body type: some phones (iOS) still send one
+  // (a form or octet-stream type) with an empty PUT or POST, which Fastify
+  // would refuse ("Unsupported Media Type"), e.g. starring a set or marking a story read.
+  app.addHook("onRequest", async (req) => {
+    const empty = req.headers["content-length"] === "0" || (req.headers["content-length"] === undefined && req.headers["transfer-encoding"] === undefined);
+    if (empty && req.headers["content-type"]) delete req.headers["content-type"];
+  });
   // Nothing here is meant to be framed (the OAuth consent page in particular).
   app.addHook("onSend", async (req, reply) => {
     renewSessionCookie(req, reply);

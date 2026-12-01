@@ -53,7 +53,7 @@ export function ItemView({ item, submit }: { item: ExerciseItem; submit: Submit 
 
 // --- shared bits -------------------------------------------------------------
 
-/** German answers are often lowercase mid-sentence: no forced capitals or "corrections". */
+/** No "corrections" or suggestions (they'd fix the German, or give the answer away); capitals: see AnswerField. */
 const answerInput: TextInputProps = {
   autoCapitalize: "none",
   autoCorrect: false,
@@ -221,12 +221,17 @@ function useFieldChain(count: number, last: () => void) {
   };
 }
 
-function AnswerField(props: TextInputProps & { state?: ChoiceState; width?: number; ref?: Ref<TextInput> }) {
+/**
+ * An answer field. `sentence`: a whole sentence is typed (translate, transform,
+ * build), so it starts with a capital; a gap or a table cell (one word) doesn't.
+ */
+function AnswerField(props: TextInputProps & { state?: ChoiceState; width?: number; sentence?: boolean; ref?: Ref<TextInput> }) {
   const { colors, radii } = useTheme();
-  const { state = "idle", width, style, value, ...rest } = props;
+  const { state = "idle", width, style, value, sentence = false, ...rest } = props;
   return (
     <TextInput
       {...answerInput}
+      autoCapitalize={sentence ? "sentences" : "none"}
       placeholderTextColor={colors.inkSubtle}
       defaultValue={value}
       {...rest}
@@ -560,7 +565,7 @@ function SentenceBuild({ item, submit }: { item: Extract<ExerciseItem, { type: "
           </AnswerZone>
         )
       ) : (
-        <AnswerField value={text} editable={!locked} onChangeText={setText} onSubmitEditing={() => !locked && text.trim() && check()} placeholder="Type the sentence…" />
+        <AnswerField sentence value={text} editable={!locked} onChangeText={setText} onSubmitEditing={() => !locked && text.trim() && check()} placeholder="Type the sentence…" />
       )}
       {error ? <Text style={{ color: colors.danger, marginTop: 12 }}>{error}</Text> : null}
       {verdict && (
@@ -591,7 +596,7 @@ function Transform({ item, submit }: { item: Extract<ExerciseItem, { type: "tran
       <ItemHint text={item.hint} />
       <Prompt>{given}</Prompt>
       {lead ? <Text style={{ fontSize: 18, lineHeight: 28, marginBottom: 12 }}>{lead}</Text> : null}
-      <AnswerField value={text} editable={verdict === null} onChangeText={setText} onSubmitEditing={() => verdict === null && text.trim() && check()} placeholder="Your answer…" />
+      <AnswerField sentence value={text} editable={verdict === null} onChangeText={setText} onSubmitEditing={() => verdict === null && text.trim() && check()} placeholder="Your answer…" />
       {error ? <Text style={{ color: colors.danger, marginTop: 12 }}>{error}</Text> : null}
       {verdict && (
         <>
@@ -620,6 +625,7 @@ function Translate({ item, submit }: { item: Extract<ExerciseItem, { type: "tran
       <Text variant="eyebrow">English</Text>
       <EnglishSentence item={item} />
       <AnswerField
+        sentence
         value={text}
         editable={verdict === null}
         onChangeText={setText}

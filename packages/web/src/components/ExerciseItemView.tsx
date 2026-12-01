@@ -17,9 +17,10 @@ import { btn } from "./ui";
 import { WordOrder } from "./WordOrder";
 
 /**
- * German answers are often mid-sentence and lowercase (verbs like "geht",
- * "muss"), so stop mobile keyboards from forcing a capital or "correcting"
- * German words. The learner can still type capitals when needed (nouns, etc.).
+ * A gap's answer is often lowercase (verbs like "geht", "muss"), so mobile
+ * keyboards mustn't force a capital there, nor "correct" German words
+ * anywhere; a whole typed sentence (build, transform, translate) starts with
+ * one (autoCapitalize="sentences" on those fields).
  */
 const answerInputProps = {
   autoCapitalize: "none",
@@ -491,6 +492,7 @@ function SentenceBuild({
           onKeyDown={(e) => e.key === "Enter" && result === null && check()}
           placeholder="Type the sentence…"
           {...answerInputProps}
+          autoCapitalize="sentences"
           className="input"
         />
       )}
@@ -561,6 +563,7 @@ function Transform({
         onKeyDown={(e) => e.key === "Enter" && result === null && check()}
         placeholder="Your answer…"
         {...answerInputProps}
+        autoCapitalize="sentences"
         className="input"
       />
       {result === null ? (
@@ -626,6 +629,7 @@ function Translate({
         rows={2}
         placeholder="Auf Deutsch…"
         {...answerInputProps}
+        autoCapitalize="sentences"
         className="input min-h-[4.5rem] resize-none py-2.5 leading-6"
       />
       {verdict === null && (
