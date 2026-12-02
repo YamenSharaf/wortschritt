@@ -18,15 +18,14 @@ import { WordOrder } from "./WordOrder";
 
 /**
  * A gap's answer is often lowercase (verbs like "geht", "muss"), so mobile
- * keyboards mustn't force a capital there, nor "correct" German words
- * anywhere; a whole typed sentence (build, transform, translate) starts with
- * one (autoCapitalize="sentences" on those fields).
+ * keyboards mustn't force a capital there; a whole typed sentence (build,
+ * transform, translate) starts with one (autoCapitalize="sentences" on those
+ * fields). Autocorrect and spelling help as in any other field (lang: German).
  */
 const answerInputProps = {
   autoCapitalize: "none",
-  autoCorrect: "off",
-  autoComplete: "off",
-  spellCheck: false,
+  autoCorrect: "on",
+  spellCheck: true,
   lang: "de",
 } as const;
 

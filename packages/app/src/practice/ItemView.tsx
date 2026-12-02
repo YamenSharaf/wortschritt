@@ -53,12 +53,14 @@ export function ItemView({ item, submit }: { item: ExerciseItem; submit: Submit 
 
 // --- shared bits -------------------------------------------------------------
 
-/** No "corrections" or suggestions (they'd fix the German, or give the answer away); capitals: see AnswerField. */
+/**
+ * The keyboard helps as in any other app (autocorrect, suggestions, spelling):
+ * a field without it felt foreign. Capitals: see AnswerField.
+ */
 const answerInput: TextInputProps = {
   autoCapitalize: "none",
-  autoCorrect: false,
-  autoComplete: "off",
-  spellCheck: false,
+  autoCorrect: true,
+  spellCheck: true,
 };
 
 function Instructions({ text }: { text?: string }) {
