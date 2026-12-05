@@ -77,12 +77,16 @@ export async function buildApp(): Promise<FastifyInstance> {
   app.decorateRequest("user", null);
   app.decorateRequest("authVia", null);
   app.decorateRequest("renewSession", null);
-  // A request with no body has no body type: some phones (iOS) still send one
-  // (a form or octet-stream type) with an empty PUT or POST, which Fastify
-  // would refuse ("Unsupported Media Type"), e.g. starring a set or marking a story read.
-  app.addHook("onRequest", async (req) => {
-    const empty = req.headers["content-length"] === "0" || (req.headers["content-length"] === undefined && req.headers["transfer-encoding"] === undefined);
-    if (empty && req.headers["content-type"]) delete req.headers["content-type"];
+  // A request with no body has no body type: phones still send one (a form or
+  // octet-stream type, sometimes chunked) with an empty PUT or POST, which
+  // Fastify would refuse ("Unsupported Media Type"), e.g. starring a set or
+  // marking a story read. Any body type is read; an empty body is no body.
+  // (JSON keeps its own parser; routes that take files set their own.)
+  app.addContentTypeParser("*", { parseAs: "buffer" }, (_req, body, done) => done(null, (body as Buffer).length ? body : undefined));
+  // Should a body type still be refused, say which (the request log has no headers).
+  app.addHook("onResponse", async (req, reply) => {
+    if (reply.statusCode === 415)
+      req.log.warn({ type: req.headers["content-type"], length: req.headers["content-length"], encoding: req.headers["transfer-encoding"] }, "body type refused");
   });
   // Nothing here is meant to be framed (the OAuth consent page in particular).
   app.addHook("onSend", async (req, reply) => {

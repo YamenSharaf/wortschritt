@@ -332,9 +332,11 @@ test("favourites: starred per learner, synced whole, and the later change wins",
   // An empty PUT that still says it carries a form or bytes (as iOS sends one) works too.
   const login2 = await app.inject({ method: "POST", url: "/api/auth/login", payload: { username: "yamen", password: "admin-password" } });
   const cookie = `mdb_session=${login2.cookies.find((c) => c.name === "mdb_session")!.value}`;
-  for (const type of ["application/x-www-form-urlencoded", "application/octet-stream"]) {
+  for (const type of ["application/x-www-form-urlencoded", "application/octet-stream", "text/plain"]) {
     const empty = await app.inject({ method: "PUT", url: `/api/favorites/exercise/${SET}`, headers: { cookie, "content-type": type, "content-length": "0" } });
     assert.equal(empty.statusCode, 200, `${type}: ${empty.body}`);
+    const chunked = await app.inject({ method: "PUT", url: `/api/favorites/exercise/${SET}`, headers: { cookie, "content-type": type, "transfer-encoding": "chunked" }, payload: "" });
+    assert.equal(chunked.statusCode, 200, `${type}, chunked: ${chunked.body}`);
   }
   assert.deepEqual((await anna("GET", "/api/favorites")).json(), [], "only yours");
 
