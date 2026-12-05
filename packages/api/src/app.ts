@@ -83,10 +83,25 @@ export async function buildApp(): Promise<FastifyInstance> {
   // marking a story read. Any body type is read; an empty body is no body.
   // (JSON keeps its own parser; routes that take files set their own.)
   app.addContentTypeParser("*", { parseAs: "buffer" }, (_req, body, done) => done(null, (body as Buffer).length ? body : undefined));
-  // Should a body type still be refused, say which (the request log has no headers).
+  // A request that failed, with what's needed to see why without guessing:
+  // who (learner, app or web and its version, platform), what was sent (the
+  // body's type, length, encoding) and the error. Never cookies or tokens.
   app.addHook("onResponse", async (req, reply) => {
-    if (reply.statusCode === 415)
-      req.log.warn({ type: req.headers["content-type"], length: req.headers["content-length"], encoding: req.headers["transfer-encoding"] }, "body type refused");
+    if (reply.statusCode < 400) return;
+    const h = req.headers;
+    const detail = {
+      status: reply.statusCode,
+      method: req.method,
+      url: req.url,
+      user: req.user?.id ?? null,
+      client: h["x-wortschritt-client"] ?? null,
+      agent: h["user-agent"] ?? null,
+      body: h["content-type"] || h["content-length"] || h["transfer-encoding"] ? { type: h["content-type"] ?? null, length: h["content-length"] ?? null, encoding: h["transfer-encoding"] ?? null } : null,
+      ms: Math.round(reply.elapsedTime),
+    };
+    // Signed out and missing pages are everyday; the rest is worth a look.
+    if (reply.statusCode === 401 || reply.statusCode === 404) req.log.info(detail, "request failed");
+    else req.log.warn(detail, "request failed");
   });
   // Nothing here is meant to be framed (the OAuth consent page in particular).
   app.addHook("onSend", async (req, reply) => {

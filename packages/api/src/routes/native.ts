@@ -28,7 +28,7 @@ export async function nativeRoutes(app: FastifyInstance) {
     if (req.method === "OPTIONS") {
       return reply
         .header("access-control-allow-methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
-        .header("access-control-allow-headers", "authorization, content-type")
+        .header("access-control-allow-headers", "authorization, content-type, x-wortschritt-client")
         .header("access-control-max-age", "600")
         .code(204)
         .send();

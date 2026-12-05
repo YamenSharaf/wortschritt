@@ -3,6 +3,8 @@ import { fetch as expoFetch } from "expo/fetch";
 import * as AuthSession from "expo-auth-session";
 import * as WebBrowser from "expo-web-browser";
 import { Image } from "expo-image";
+import Constants from "expo-constants";
+import { Platform } from "react-native";
 import { clearStoryAudio } from "./listening";
 import { clearClips } from "./speech";
 import {
@@ -30,6 +32,8 @@ import { deviceStore, secretStore } from "./storage";
 
 /** The API version this app speaks (the server's `minClient` must not exceed it). */
 const CLIENT_API = 1;
+/** Who's asking, for the server's log: "app 0.1.65 (ios 18.2)". */
+const CLIENT = `app ${Constants.expoConfig?.version ?? "?"} (${Platform.OS} ${Platform.Version})`;
 export const SERVER_KEY = "mdb-server";
 export const AUTH_KEY = "mdb-server-auth";
 
@@ -113,7 +117,7 @@ export function ServerProvider({ children }: { children: ReactNode }) {
   const online = useMemo(
     () =>
       server && session
-        ? createApi({ baseUrl: server, fetch: appFetch, headers: session.headers, onUnauthorized: session.refreshNow })
+        ? createApi({ baseUrl: server, fetch: appFetch, headers: session.headers, onUnauthorized: session.refreshNow, client: CLIENT })
         : null,
     [server, session],
   );

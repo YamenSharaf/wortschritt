@@ -33,6 +33,8 @@ export type ClientOptions = {
   fetch: FetchLike;
   /** Extra headers on every request, e.g. a bearer token in the app. */
   headers?: () => Record<string, string> | Promise<Record<string, string>>;
+  /** Who's asking, e.g. "app 0.1.65 (ios 18.2)", sent as x-wortschritt-client so the server's log can say. */
+  client?: string;
   /**
    * A request got 401: try to fix it (the app refreshes its token) and say
    * whether to send it again. Each request is retried at most once.
@@ -78,6 +80,7 @@ export function createHttp(o: ClientOptions): Http {
     // empty body sent with content-type: application/json (e.g. DELETE requests).
     const headers: Record<string, string> = {
       ...(typeof init.body === "string" ? { "content-type": "application/json" } : {}),
+      ...(o.client ? { "x-wortschritt-client": o.client } : {}),
       ...(o.headers ? await o.headers() : {}),
       ...(init.headers ?? {}),
     };
