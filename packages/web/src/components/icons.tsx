@@ -17,6 +17,7 @@ import {
   ChevronRight,
   CircleAlert,
   Copy,
+  Link2,
   Headphones,
   Pause,
   SkipBack,
@@ -103,6 +104,7 @@ export const MinimizeIcon = wrap(Minimize2);
 export const StopIcon = wrap(Square);
 export const TypeIcon = wrap(Type);
 export const CopyIcon = wrap(Copy);
+export const LinkIcon = wrap(Link2);
 export const MoreIcon = wrap(Ellipsis);
 export const ShuffleIcon = wrap(Shuffle);
 export const StarIcon = wrap(Star);

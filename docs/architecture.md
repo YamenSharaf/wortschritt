@@ -281,6 +281,14 @@ computes, like the web does with HTML; it keeps no business logic.
   dictionary at read time; the AI fills the rest (e.g. the Perfekt auxiliary)
   into `vocab.forms`.
 - Notes: `notes` table (`services/notes.ts`), Markdown, auto-saved.
+- Shared notes: `notes.share_token` (migration 26) is a long random code;
+  `POST|DELETE /api/notes/:id/share` sets or clears it (sharing again makes a
+  new one, so an old link stays dead). Anyone with the link reads the note as
+  it is now at `/n/<code>` (web `PublicNote`, no sign-in), from
+  `GET /api/public/notes/:code` and its own files at
+  `/api/public/notes/:code/attachments/:id`, with `x-robots-tag: noindex`.
+  No owner, category or byline is sent; the page renders no HTML from the
+  text. MCP: `share_note`.
 - Stories: `stories` table (`services/stories.ts`, `routes/stories.ts`),
   private per user; `data` is a validated `story` (Markdown body, glossary,
   questions as exercise items — `checkItems` gives them the exercise-set

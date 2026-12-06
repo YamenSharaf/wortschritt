@@ -154,6 +154,8 @@ export const notes = sqliteTable("notes", {
   title: text("title").notNull().default("Untitled"),
   category: text("category").notNull().default(""),
   body: text("body").notNull().default(""),
+  /** Shared by link: the link's code, or null (migration 26). */
+  shareToken: text("share_token"),
   createdAt: integer("created_at")
     .notNull()
     .default(sql`(unixepoch())`),

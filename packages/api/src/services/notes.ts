@@ -1,8 +1,8 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { and, desc, eq, sql } from "drizzle-orm";
-import type { CreateNoteBody, Note, SaveNoteBody } from "@mdb/shared";
+import type { CreateNoteBody, Note, PublicNote, SaveNoteBody } from "@mdb/shared";
 import { db, schema } from "../db/client";
-import { attachmentsByNote, noteAttachments, removeNoteAttachments } from "./attachments";
+import { attachmentFile, attachmentsByNote, noteAttachments, removeNoteAttachments } from "./attachments";
 
 /** Notes are private: every query is scoped to the owner. */
 const owned = (userId: number, id: string) =>
@@ -50,6 +50,42 @@ export function updateNote(userId: number, id: string, body: SaveNoteBody): Note
   if (body.body !== undefined) set.body = body.body;
   db.update(schema.notes).set(set).where(owned(userId, id)).run();
   return getNote(userId, id);
+}
+
+/**
+ * Share a note by link (a new long random code, unless it's shared already)
+ * or stop sharing it (the code is gone; sharing again makes a new one, so an
+ * old link never comes back). Returns the note, or null if it isn't theirs.
+ */
+export function setNoteShared(userId: number, id: string, shared: boolean): Note | null {
+  const note = getNote(userId, id);
+  if (!note) return null;
+  if (shared === Boolean(note.shareToken)) return note;
+  // Sharing doesn't count as an edit: updatedAt stays.
+  db.update(schema.notes)
+    .set({ shareToken: shared ? randomBytes(24).toString("base64url") : null })
+    .where(owned(userId, id))
+    .run();
+  return getNote(userId, id);
+}
+
+/** The shared note behind a link's code, as it is now; null if it isn't shared (any more). */
+function sharedRow(token: string) {
+  return token.length >= 16 ? (db.select().from(schema.notes).where(eq(schema.notes.shareToken, token)).get() ?? null) : null;
+}
+
+export function publicNote(token: string): PublicNote | null {
+  const row = sharedRow(token);
+  if (!row) return null;
+  return { title: row.title, body: row.body, updatedAt: row.updatedAt, attachments: noteAttachments(row.userId, row.id) };
+}
+
+/** One of a shared note's files (only that note's), for anyone with its link. */
+export function publicAttachmentFile(token: string, attachmentId: string) {
+  const row = sharedRow(token);
+  if (!row) return null;
+  const file = attachmentFile(row.userId, attachmentId);
+  return file && file.attachment.noteId === row.id ? file : null;
 }
 
 export function removeNote(userId: number, id: string): void {

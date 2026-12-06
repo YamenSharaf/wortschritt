@@ -8,6 +8,7 @@ import {
   getNote,
   listNotes,
   removeNote,
+  setNoteShared,
   updateNote,
 } from "../services/notes";
 
@@ -71,6 +72,25 @@ export async function notesRoutes(app: FastifyInstance) {
       return updated;
     },
   );
+
+  // Share by link (a new code unless shared already) / stop sharing (the link dies).
+  for (const [method, shared] of [["POST", true], ["DELETE", false]] as const) {
+    r.route({
+      method,
+      url: "/api/notes/:id/share",
+      preHandler: requireAuth,
+      schema: {
+        tags: ["notes"],
+        params: z.object({ id: z.string().min(1) }),
+        response: { 200: note, 404: z.object({ error: z.string() }) },
+      },
+      handler: async (req, reply) => {
+        const n = setNoteShared(req.user!.id, req.params.id, shared);
+        if (!n) return reply.code(404).send({ error: "note not found" });
+        return n;
+      },
+    });
+  }
 
   r.delete(
     "/api/notes/:id",

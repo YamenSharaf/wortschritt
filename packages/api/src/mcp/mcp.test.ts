@@ -117,7 +117,7 @@ test("initialize: instructions and every tool, with annotations", async () => {
     "get_cheatsheet", "get_cover", "get_exercise_set", "get_mistakes", "get_note", "get_progress", "get_series", "get_set_history",
     "get_story", "get_story_context", "get_vocab", "list_cheatsheets", "list_exercise_sets", "list_notes", "list_series", "list_stories",
     "list_vocab", "list_vocab_groups", "lookup_word", "move_note_text_to_attachment", "read_note_attachment", "remove_word_from_group", "save_chapter", "save_cheatsheet", "save_exercise_set", "save_series",
-    "save_story", "save_story_translations", "save_vocab", "set_cover", "update_note", "validate_content", "whoami",
+    "save_story", "save_story_translations", "save_vocab", "set_cover", "share_note", "update_note", "validate_content", "whoami",
   ]);
   const save = tools.find((t) => t.name === "save_exercise_set")!;
   // The real schema, so the agent sees every item type and field.
@@ -378,4 +378,15 @@ test("progress and history", async () => {
   assert.deepEqual(await admin.ok("get_mistakes"), [], "private");
   assert.equal((await anna.ok("get_set_history", { set_id: set.id })).items[0].lastResponse, "wenn");
   assert.equal((await anna.ok("get_activity")).days[0].answered, 1);
+});
+
+test("share_note: a public link to one of their notes, and stopping it", async () => {
+  const note = await admin.ok("create_note", { title: "Geteilt", body: "Für alle" });
+  const on = await admin.ok("share_note", { id: note.id, shared: true });
+  assert.equal(on.shared, true);
+  assert.match(on.link, /\/n\/[A-Za-z0-9_-]{20,}$/);
+  const off = await admin.ok("share_note", { id: note.id, shared: false });
+  assert.deepEqual([off.shared, off.link], [false, null]);
+  assert.match(await anna.err("share_note", { id: note.id, shared: true }), /No note/);
+  await admin.ok("delete_note", { id: note.id });
 });

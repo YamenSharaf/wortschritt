@@ -28,6 +28,7 @@ import { Login } from "./pages/Login";
 import { NoteEditor } from "./pages/NoteEditor";
 import { NotesPage } from "./pages/Notes";
 import { OAuthConsent } from "./pages/OAuthConsent";
+import { PublicNote } from "./pages/PublicNote";
 import { SeriesPage } from "./pages/SeriesPage";
 import { SettingsPage } from "./pages/Settings";
 import { StoriesPage } from "./pages/Stories";
@@ -39,6 +40,8 @@ import { VocabPage } from "./pages/Vocab";
 const router = createBrowserRouter([
   { path: "/login", element: <Login /> },
   { path: "/oauth/authorize", element: <OAuthConsent /> },
+  // A note shared by link: for anyone, no sign-in.
+  { path: "/n/:token", element: <PublicNote /> },
   {
     path: "/",
     element: <App />,

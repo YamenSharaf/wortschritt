@@ -21,7 +21,7 @@ import { builtInIds, loadCheatsheets, loadExerciseSets } from "../content/loader
 import { latestRunsPerSet } from "../services/activity";
 import { getActivity, getMistakes, getSetHistory } from "../services/history";
 import { deleteImport, listImports, saveImport } from "../services/library";
-import { createNote, getNote, listNotes, removeNote, updateNote } from "../services/notes";
+import { createNote, getNote, listNotes, removeNote, setNoteShared, updateNote } from "../services/notes";
 import { addAttachment, AttachmentError, attachmentText, removeAttachment } from "../services/attachments";
 import { lookupWord } from "../services/dict";
 import { getProgressSummary } from "../services/progress";
@@ -112,7 +112,7 @@ Optional, after saving: add line-by-line English with save_story_translations (g
 Saving: pass the object (not a JSON string) to ${tool}. Saving never replaces an existing id unless you pass overwrite: true, and you can only replace your own imports. Call validate_content first if you are unsure.`;
 }
 
-export function createMcpServer(user: AuthUser): McpServer {
+export function createMcpServer(user: AuthUser, origin = ""): McpServer {
   const server = new McpServer(
     { name: "wortschritt", title: "Wortschritt — German practice", version: "0.1.0" },
     { instructions: INSTRUCTIONS },
@@ -751,6 +751,22 @@ export function createMcpServer(user: AuthUser): McpServer {
       if (!getNote(user.id, id)) return fail(`No note "${id}". Use list_notes.`);
       removeNote(user.id, id);
       return json({ deleted: id });
+    },
+  );
+
+  tool(
+    "share_note",
+    {
+      title: "Share a note by link (or stop)",
+      description:
+        "Share one of this user's notes by a public link: anyone with the link can read it (and its attachments) without signing in, always as it is now; search engines are asked not to index it. shared: false stops sharing (the link stops working; sharing again makes a new link). Only when the user asks for it.",
+      inputSchema: { id: z.string().min(1), shared: z.boolean() },
+      annotations: WRITE,
+    },
+    async ({ id, shared }) => {
+      const n = setNoteShared(user.id, id, shared);
+      if (!n) return fail(`No note "${id}". Use list_notes.`);
+      return json({ id, shared: Boolean(n.shareToken), link: n.shareToken ? `${origin}/n/${n.shareToken}` : null });
     },
   );
 

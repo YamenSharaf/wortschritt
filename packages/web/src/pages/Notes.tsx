@@ -5,7 +5,7 @@ import { SearchBox } from "../components/SearchBox";
 import { api } from "../lib/api";
 import { timeAgo } from "@mdb/client";
 import { filterNotes, noteCategories, noteSnippet, useAsync } from "@mdb/client/react";
-import { PlusIcon } from "../components/icons";
+import { PlusIcon, LinkIcon } from "../components/icons";
 import { Pill, btn, cardLink } from "../components/ui";
 import { SectionIcon } from "../components/SectionIcon";
 
@@ -115,7 +115,10 @@ function NoteCard({ note }: { note: Note }) {
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
           <h2 className="min-w-0 font-semibold leading-6 tracking-[-0.005em]">{note.title.trim() || "Untitled"}</h2>
-          <span className="shrink-0 text-xs text-ink-subtle">{timeAgo(note.updatedAt)}</span>
+          <span className="flex shrink-0 items-center gap-1.5 text-xs text-ink-subtle">
+            {note.shareToken && <LinkIcon className="h-3.5 w-3.5 text-brand-ink" aria-label="Shared by link" />}
+            {timeAgo(note.updatedAt)}
+          </span>
         </div>
         <p className="mt-1 line-clamp-3 text-sm text-ink-muted">
           {preview || <span className="italic text-ink-subtle">Empty note</span>}

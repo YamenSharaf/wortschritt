@@ -4,7 +4,9 @@ import { NOTE_FONT_SIZE, preferences } from "@mdb/client";
 import { useNoteEditor, usePreference, type NoteSaveState } from "@mdb/client/react";
 import { NoteAttachments } from "../components/NoteAttachments";
 import { TapToTranslate } from "../components/TapToTranslate";
-import { ChevronLeftIcon, SheetsIcon, SparklesIcon } from "../components/icons";
+import { CheckIcon, ChevronLeftIcon, CopyIcon, LinkIcon, SheetsIcon, SparklesIcon } from "../components/icons";
+import { api } from "../lib/api";
+import { useState } from "react";
 import { btn } from "../components/ui";
 
 const mdOptions = {
@@ -68,7 +70,10 @@ export function NoteEditor() {
           <ChevronLeftIcon className="h-4 w-4" />
           Notes
         </Link>
-        <SaveIndicator state={saveState} />
+        <div className="flex items-center gap-3">
+          <SaveIndicator state={saveState} />
+          <ShareButton note={note} />
+        </div>
       </div>
 
       <input
@@ -263,4 +268,67 @@ function SaveIndicator({ state }: { state: NoteSaveState }) {
   const { text, cls } = map[state];
   if (!text) return null;
   return <span className={`text-xs ${cls}`}>{text}</span>;
+}
+
+/**
+ * Share by link: anyone with it can read the note (and its files) as it is
+ * now, without signing in. Shared, it shows the link to copy and "Stop
+ * sharing" (the link stops working; sharing again makes a new one).
+ */
+function ShareButton({ note }: { note: ReturnType<typeof useNoteEditor> }) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const link = note.shareToken ? new URL(api.noteShareUrl(note.shareToken), window.location.origin).href : null;
+  const copy = async (url: string) => {
+    await navigator.clipboard?.writeText(url).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className={`inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-sm font-medium ${note.shareToken ? "text-brand-ink" : "text-ink-muted hover:text-ink"}`}
+      >
+        <LinkIcon className="h-4 w-4" />
+        {note.shareToken ? "Shared" : "Share"}
+      </button>
+      {open && (
+        <div className="ws-sheet absolute right-0 top-full z-20 mt-2 w-80 space-y-3 p-4 text-sm">
+          {link ? (
+            <>
+              <p className="text-ink-muted">Anyone with this link can read the note and its files, always as it is now. Search engines are asked not to list it.</p>
+              <div className="flex gap-2">
+                <input readOnly value={link} onFocus={(e) => e.target.select()} className="input min-w-0 flex-1 text-xs" aria-label="Link to the note" />
+                <button type="button" onClick={() => void copy(link)} className={`${btn.secondary} ${btn.sm}`} aria-label="Copy the link">
+                  {copied ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
+                </button>
+              </div>
+              <button type="button" disabled={note.sharing} onClick={() => void note.setShared(false)} className="text-sm font-medium text-danger hover:underline">
+                Stop sharing
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-ink-muted">Make a link anyone can open to read this note and its files, without signing in. You can stop sharing at any time.</p>
+              <button
+                type="button"
+                disabled={note.sharing}
+                onClick={async () => {
+                  const token = await note.setShared(true);
+                  if (token) void copy(new URL(api.noteShareUrl(token), window.location.origin).href);
+                }}
+                className={`${btn.primary} ${btn.sm}`}
+              >
+                <LinkIcon className="h-4 w-4" />
+                {note.sharing ? "Sharing…" : "Share and copy link"}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }

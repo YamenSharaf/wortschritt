@@ -42,7 +42,7 @@ export async function mcpRoutes(app: FastifyInstance) {
       config: { rateLimit: { max: 300, timeWindow: "1 minute", keyGenerator: clientIp } },
     },
     async (req, reply) => {
-      const server = createMcpServer(req.user!);
+      const server = createMcpServer(req.user!, publicOrigin(req));
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,

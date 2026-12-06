@@ -88,6 +88,8 @@ export function useNoteEditor(id: string) {
   const [undoBody, setUndoBody] = useState<string | null>(null);
   const [savingSheet, setSavingSheet] = useState(false);
   const [attachments, setAttachments] = useState<NoteAttachment[]>([]);
+  const [shareToken, setShareToken] = useState<string | null>(null);
+  const [sharing, setSharing] = useState(false);
   const [attaching, setAttaching] = useState(0);
   const ready = useRef(false);
   const saveTimer = useRef<TimerId | undefined>(undefined);
@@ -102,6 +104,7 @@ export function useNoteEditor(id: string) {
       setBody(loaded.data.body);
       setMode(loaded.data.body.trim() ? "preview" : "write");
       setAttachments(loaded.data.attachments ?? []);
+      setShareToken(loaded.data.shareToken ?? null);
       saved.current = JSON.stringify([loaded.data.title, loaded.data.category, loaded.data.body]);
       ready.current = true;
     }
@@ -200,6 +203,25 @@ export function useNoteEditor(id: string) {
         return null;
       } finally {
         setSavingSheet(false);
+      }
+    },
+    /** Shared by link: the code for its public address (api.noteShareUrl), or null. */
+    shareToken,
+    /** Sharing or unsharing is under way. */
+    sharing,
+    /** Share by link, or stop (needs the server; a failure shows in `error`). Resolves with the code, or null. */
+    async setShared(on: boolean): Promise<string | null> {
+      setError(null);
+      setSharing(true);
+      try {
+        const n = on ? await api.shareNote(id) : await api.unshareNote(id);
+        setShareToken(n.shareToken ?? null);
+        return n.shareToken ?? null;
+      } catch {
+        setError(on ? "Couldn't share it. Check the connection (a new note needs to be synced first)." : "Couldn't stop sharing it. Check the connection.");
+        return shareToken;
+      } finally {
+        setSharing(false);
       }
     },
     /** Files kept with the note, oldest first. */

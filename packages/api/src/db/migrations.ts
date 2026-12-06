@@ -923,6 +923,18 @@ export const migrations: Migration[] = [
       `);
     },
   },
+  {
+    version: 26,
+    // A note shared by link: the link's code (long and random), or null when
+    // it isn't shared. Unsharing clears it; sharing again makes a new one.
+    name: "note-share-links",
+    up(db) {
+      db.exec(`
+        ALTER TABLE notes ADD COLUMN share_token TEXT;
+        CREATE UNIQUE INDEX idx_notes_share_token ON notes(share_token) WHERE share_token IS NOT NULL;
+      `);
+    },
+  },
 ];
 
 export const LATEST_VERSION = migrations[migrations.length - 1]!.version;

@@ -14,7 +14,7 @@ import { Pill } from "@/ui/Pill";
 import { Screen } from "@/ui/Screen";
 import { SearchField } from "@/ui/SearchField";
 import { Text } from "@/ui/Text";
-import { Plus } from "lucide-react-native";
+import { Link2, Plus } from "lucide-react-native";
 
 /** Notes (on the device once synced; written offline too), as on the web. */
 export default function Notes() {
@@ -90,6 +90,7 @@ export default function Notes() {
               <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                 <View style={{ flexDirection: "row", gap: 8 }}>
                   <Text style={{ flex: 1, fontFamily: font.semibold }}>{n.title.trim() || "Untitled"}</Text>
+                  {n.shareToken ? <Icon icon={Link2} size={14} color={colors.brandInk} /> : null}
                   <Text variant="subtle">{timeAgo(n.updatedAt)}</Text>
                 </View>
                 <Text variant="muted" numberOfLines={3} style={{ fontSize: 14, lineHeight: 20, fontStyle: preview ? "normal" : "italic" }}>

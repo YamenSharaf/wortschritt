@@ -1,5 +1,5 @@
 import { createReadStream } from "node:fs";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { ATTACHMENT_MAX_BYTES, noteAttachment } from "@mdb/shared";
@@ -60,29 +60,7 @@ export async function attachmentRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const file = attachmentFile(req.user!.id, req.params.id);
       if (!file) return reply.code(404).send({ error: "not found" });
-      const { type, name } = file.attachment;
-      const disposition = req.query.download ? "attachment" : "inline";
-      reply
-        .type(isText(type) ? `${type}; charset=utf-8` : type)
-        .header("content-disposition", `${disposition}; filename*=UTF-8''${encodeURIComponent(name)}`)
-        // Whatever the file is, it can't run anything on the app's origin.
-        .header("content-security-policy", "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox")
-        .header("x-content-type-options", "nosniff")
-        .header("accept-ranges", "bytes")
-        // An attachment never changes (a new upload gets a new id).
-        .header("cache-control", "private, max-age=31536000, immutable");
-      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
-      if (range && (range[1] || range[2])) {
-        const start = range[1] ? Number(range[1]) : Math.max(0, file.size - Number(range[2]));
-        const end = range[1] && range[2] ? Math.min(Number(range[2]), file.size - 1) : file.size - 1;
-        if (start > end || start >= file.size) return reply.code(416).header("content-range", `bytes */${file.size}`).send();
-        return reply
-          .code(206)
-          .header("content-range", `bytes ${start}-${end}/${file.size}`)
-          .header("content-length", end - start + 1)
-          .send(createReadStream(file.path, { start, end }));
-      }
-      return reply.header("content-length", file.size).send(createReadStream(file.path));
+      return sendAttachment(req, reply, file, Boolean(req.query.download));
     },
   );
 
@@ -94,4 +72,41 @@ export async function attachmentRoutes(app: FastifyInstance) {
       return { ok: true as const };
     },
   );
+}
+
+/**
+ * Send an attachment's bytes: inline (or as a download), ranges for audio and
+ * video, and headers so that whatever the file is, it can't run anything on
+ * the app's origin. `cache`: how long a browser may keep it.
+ */
+export function sendAttachment(
+  req: FastifyRequest,
+  reply: FastifyReply,
+  file: NonNullable<ReturnType<typeof attachmentFile>>,
+  download: boolean,
+  cache = "private, max-age=31536000, immutable",
+) {
+  const { type, name } = file.attachment;
+  const disposition = download ? "attachment" : "inline";
+  reply
+    .type(isText(type) ? `${type}; charset=utf-8` : type)
+    .header("content-disposition", `${disposition}; filename*=UTF-8''${encodeURIComponent(name)}`)
+    // Whatever the file is, it can't run anything on the app's origin.
+    .header("content-security-policy", "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox")
+    .header("x-content-type-options", "nosniff")
+    .header("accept-ranges", "bytes")
+    // An attachment never changes (a new upload gets a new id).
+    .header("cache-control", cache);
+  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+  if (range && (range[1] || range[2])) {
+    const start = range[1] ? Number(range[1]) : Math.max(0, file.size - Number(range[2]));
+    const end = range[1] && range[2] ? Math.min(Number(range[2]), file.size - 1) : file.size - 1;
+    if (start > end || start >= file.size) return reply.code(416).header("content-range", `bytes */${file.size}`).send();
+    return reply
+      .code(206)
+      .header("content-range", `bytes ${start}-${end}/${file.size}`)
+      .header("content-length", end - start + 1)
+      .send(createReadStream(file.path, { start, end }));
+  }
+  return reply.header("content-length", file.size).send(createReadStream(file.path));
 }

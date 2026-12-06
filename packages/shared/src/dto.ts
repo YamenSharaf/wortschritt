@@ -646,8 +646,19 @@ export const note = z.object({
   updatedAt: z.number().int(),
   /** Files kept with it, oldest first (left out by older servers, and on notes made offline). */
   attachments: z.array(noteAttachment).optional(),
+  /** Shared by link: the code at the end of its public address (/n/<code>), or null. */
+  shareToken: z.string().nullable().optional(),
 });
 export type Note = z.infer<typeof note>;
+
+/** A note as anyone with its link sees it: read-only, no owner, no category. */
+export const publicNote = z.object({
+  title: z.string(),
+  body: z.string(),
+  updatedAt: z.number().int(),
+  attachments: z.array(noteAttachment),
+});
+export type PublicNote = z.infer<typeof publicNote>;
 
 /** Create a note (everything optional — starts blank, filled as you type). */
 export const createNoteBody = z.object({

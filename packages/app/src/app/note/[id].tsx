@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, Share, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { NOTE_FONT_SIZE, preferences } from "@mdb/client";
-import { useNoteEditor, usePreference, useVocabState, type NoteSaveState } from "@mdb/client/react";
+import { useApi, useNoteEditor, usePreference, useVocabState, type NoteSaveState } from "@mdb/client/react";
 import { font, useTheme } from "@/lib/theme";
 import { Segmented } from "@/reader/ReaderSheets";
 import { WordSheet } from "@/reader/WordSheet";
@@ -13,7 +13,7 @@ import { Markdown } from "@/ui/Markdown";
 import { NoteAttachments } from "@/ui/NoteAttachments";
 import { Screen } from "@/ui/Screen";
 import { Text } from "@/ui/Text";
-import { ChevronLeft, Sparkles, Undo2 } from "lucide-react-native";
+import { ChevronLeft, Link2, Sparkles, Undo2 } from "lucide-react-native";
 
 const { min: MIN_FONT, max: MAX_FONT } = NOTE_FONT_SIZE;
 
@@ -61,7 +61,10 @@ export default function NoteScreen() {
       <Screen dock={false} onNearEnd={mode === "preview" ? () => setShownBlocks((n) => n + PREVIEW_STEP) : undefined}>
         <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
           {back}
-          <SaveIndicator state={saveState} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <SaveIndicator state={saveState} />
+            <ShareButton note={note} />
+          </View>
         </View>
         <TextInput
           value={title}
@@ -189,4 +192,51 @@ function SaveIndicator({ state }: { state: NoteSaveState }) {
   };
   const [text, color] = map[state];
   return text ? <Text style={{ fontSize: 13, color }}>{text}</Text> : null;
+}
+
+/**
+ * Share by link: anyone with it can read the note (and its files) as it is
+ * now, without signing in; the phone's share sheet sends it. Shared, the same
+ * button sends the link again or stops sharing (the link stops working).
+ */
+function ShareButton({ note }: { note: ReturnType<typeof useNoteEditor> }) {
+  const api = useApi();
+  const { colors } = useTheme();
+  const send = (token: string) => {
+    const url = api.noteShareUrl(token);
+    void Share.share(Platform.OS === "ios" ? { url } : { message: url }).catch(() => {});
+  };
+  const onPress = () => {
+    if (note.shareToken) {
+      Alert.alert("Shared by link", "Anyone with the link can read this note and its files, always as it is now.", [
+        { text: "Send the link", onPress: () => send(note.shareToken!) },
+        { text: "Stop sharing", style: "destructive", onPress: () => void note.setShared(false) },
+        { text: "Cancel", style: "cancel" },
+      ]);
+      return;
+    }
+    Alert.alert("Share by link?", "Anyone with the link can read this note and its files, without signing in. You can stop sharing at any time.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Share",
+        onPress: async () => {
+          const token = await note.setShared(true);
+          if (token) send(token);
+        },
+      },
+    ]);
+  };
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={note.sharing}
+      accessibilityRole="button"
+      accessibilityLabel={note.shareToken ? "Shared by link" : "Share by link"}
+      hitSlop={8}
+      style={{ flexDirection: "row", alignItems: "center", gap: 4, minHeight: 44, opacity: note.sharing ? 0.5 : 1 }}
+    >
+      <Icon icon={Link2} size={16} color={note.shareToken ? colors.brandInk : colors.inkMuted} />
+      <Text style={{ fontFamily: font.medium, fontSize: 13, color: note.shareToken ? colors.brandInk : colors.inkMuted }}>{note.shareToken ? "Shared" : "Share"}</Text>
+    </Pressable>
+  );
 }

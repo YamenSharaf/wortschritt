@@ -24,6 +24,7 @@ import type {
   ImportBody,
   Note,
   NoteAttachment,
+  PublicNote,
   ProgressSummary,
   SaveNoteBody,
   RunSummary,
@@ -399,6 +400,16 @@ export function createApi(o: ClientOptions) {
       }),
     removeAttachment: (id: string) =>
       req<{ ok: true }>(`/api/attachments/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    /** Share a note by link (keeps the link if it's shared already); the note comes back with its `shareToken`. */
+    shareNote: (id: string) => req<Note>(`/api/notes/${encodeURIComponent(id)}/share`, { method: "POST" }),
+    /** Stop sharing: the link stops working. */
+    unshareNote: (id: string) => req<Note>(`/api/notes/${encodeURIComponent(id)}/share`, { method: "DELETE" }),
+    /** A shared note's public address (relative on the web: add the page's origin). */
+    noteShareUrl: (token: string) => url(`/n/${encodeURIComponent(token)}`),
+    /** A note shared by link, as anyone with it sees it (no sign-in). */
+    publicNote: (token: string) => req<PublicNote>(`/api/public/notes/${encodeURIComponent(token)}`),
+    publicAttachmentUrl: (token: string, id: string, download = false) =>
+      url(`/api/public/notes/${encodeURIComponent(token)}/attachments/${encodeURIComponent(id)}${download ? "?download=1" : ""}`),
     /** Where an attachment's file is (`download` asks the browser to save it). */
     attachmentUrl: (id: string, download = false) =>
       url(`/api/attachments/${encodeURIComponent(id)}${download ? "?download=1" : ""}`),
