@@ -74,8 +74,10 @@ export type NoteSaveState = "idle" | "saving" | "saved" | "error";
  * up by the AI (with undo), saved as a cheat sheet, or deleted. An existing
  * note opens in preview, a blank one for writing.
  */
-export function useNoteEditor(id: string) {
+export function useNoteEditor(id: string, opts: { liveBody?: boolean } = {}) {
   const api = useApi();
+  /** The text is edited live (shared over a live connection that saves it): only the title and category are saved here. */
+  const liveBody = Boolean(opts.liveBody);
   const loaded = useAsync(() => api.note(id), [id]);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
@@ -105,7 +107,7 @@ export function useNoteEditor(id: string) {
       setMode(loaded.data.body.trim() ? "preview" : "write");
       setAttachments(loaded.data.attachments ?? []);
       setShareToken(loaded.data.shareToken ?? null);
-      saved.current = JSON.stringify([loaded.data.title, loaded.data.category, loaded.data.body]);
+      saved.current = JSON.stringify([loaded.data.title, loaded.data.category, liveBody ? null : loaded.data.body]);
       ready.current = true;
     }
   }, [loaded]);
@@ -118,7 +120,7 @@ export function useNoteEditor(id: string) {
   // Save shortly after a change (opening the note isn't one: saving would
   // move it to the top of the list).
   useEffect(() => {
-    const fields = JSON.stringify([title, category, body]);
+    const fields = JSON.stringify([title, category, liveBody ? null : body]);
     if (!ready.current) return;
     if (fields === saved.current) {
       // Back to what's stored (the pending save was dropped by the cleanup).
@@ -129,7 +131,7 @@ export function useNoteEditor(id: string) {
     timers.clearTimeout(saveTimer.current);
     saveTimer.current = timers.setTimeout(() => {
       api
-        .saveNote(id, { title, category, body })
+        .saveNote(id, liveBody ? { title, category } : { title, category, body })
         .then(() => {
           saved.current = fields;
           setSaveState("saved");
@@ -137,15 +139,16 @@ export function useNoteEditor(id: string) {
         .catch(() => setSaveState("error"));
     }, 700);
     return () => timers.clearTimeout(saveTimer.current);
-  }, [api, title, category, body, id]);
+  }, [api, title, category, body, id, liveBody]);
 
   // Leaving with a change not saved yet (the timer above is cleared): save it now.
-  const latest = useRef({ title, category, body });
-  latest.current = { title, category, body };
+  const latest = useRef({ title, category, body, liveBody });
+  latest.current = { title, category, body, liveBody };
   useEffect(
     () => () => {
-      const f = latest.current;
-      if (ready.current && JSON.stringify([f.title, f.category, f.body]) !== saved.current) void api.saveNote(id, f).catch(() => {});
+      const { liveBody: live, ...f } = latest.current;
+      if (ready.current && JSON.stringify([f.title, f.category, live ? null : f.body]) !== saved.current)
+        void api.saveNote(id, live ? { title: f.title, category: f.category } : f).catch(() => {});
     },
     [api, id],
   );
@@ -203,6 +206,20 @@ export function useNoteEditor(id: string) {
         return null;
       } finally {
         setSavingSheet(false);
+      }
+    },
+    /** Back to an earlier version (the server keeps the current one as a version first). */
+    async restore(version: number): Promise<boolean> {
+      setError(null);
+      try {
+        const n = await api.restoreNoteVersion(id, version);
+        saved.current = JSON.stringify([n.title, n.category, liveBody ? null : n.body]);
+        setTitle(n.title);
+        setBody(n.body);
+        return true;
+      } catch {
+        setError("Couldn't restore that version. Check the connection.");
+        return false;
       }
     },
     /** Shared by link: the code for its public address (api.noteShareUrl), or null. */

@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
-import type { CreateNoteBody, Note, PublicNote, SaveNoteBody } from "@mdb/shared";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import type { CreateNoteBody, Note, NoteVersion, NoteVersionSummary, PublicNote, SaveNoteBody } from "@mdb/shared";
 import { db, schema } from "../db/client";
 import { attachmentFile, attachmentsByNote, noteAttachments, removeNoteAttachments } from "./attachments";
 
@@ -40,10 +40,69 @@ export function createNote(userId: number, body: CreateNoteBody): Note {
   return getNote(userId, id)!;
 }
 
-/** Patch whichever fields were sent; always bumps updatedAt. Returns null if
- *  the note doesn't exist. */
-export function updateNote(userId: number, id: string, body: SaveNoteBody): Note | null {
+/** At most one version per this many seconds of editing. */
+const VERSION_GAP = 10 * 60;
+/** Versions kept per note (the oldest go first). */
+const VERSIONS_KEPT = 200;
+
+/**
+ * Keep the note's current title and text as a version, before they change:
+ * unless one was kept within the last 10 minutes (one per stretch of
+ * editing), or `always` (before a restore).
+ */
+function keepVersion(userId: number, before: Note, always = false) {
+  const v = schema.noteVersions;
+  if (!before.title.trim() && !before.body.trim()) return;
+  if (!always) {
+    const recent = db
+      .select({ id: v.id })
+      .from(v)
+      .where(and(eq(v.noteId, before.id), gte(v.createdAt, Math.floor(Date.now() / 1000) - VERSION_GAP)))
+      .get();
+    if (recent) return;
+  }
+  const last = db.select({ title: v.title, body: v.body }).from(v).where(eq(v.noteId, before.id)).orderBy(desc(v.id)).get();
+  if (last && last.title === before.title && last.body === before.body) return;
+  db.insert(v).values({ userId, noteId: before.id, title: before.title, body: before.body, savedAt: before.updatedAt }).run();
+  const cut = db.select({ id: v.id }).from(v).where(eq(v.noteId, before.id)).orderBy(desc(v.id)).limit(1).offset(VERSIONS_KEPT).get();
+  if (cut) db.delete(v).where(and(eq(v.noteId, before.id), lt(v.id, cut.id + 1))).run();
+}
+
+/** A note's earlier versions, newest first (without their text). */
+export function noteVersions(userId: number, id: string): NoteVersionSummary[] | null {
   if (!getNote(userId, id)) return null;
+  const v = schema.noteVersions;
+  return db
+    .select({ id: v.id, title: v.title, savedAt: v.savedAt, chars: sql<number>`length(${v.body})` })
+    .from(v)
+    .where(and(eq(v.userId, userId), eq(v.noteId, id)))
+    .orderBy(desc(v.id))
+    .all();
+}
+
+export function noteVersion(userId: number, id: string, versionId: number): NoteVersion | null {
+  const v = schema.noteVersions;
+  const row = db.select().from(v).where(and(eq(v.userId, userId), eq(v.noteId, id), eq(v.id, versionId))).get();
+  return row ? { id: row.id, title: row.title, body: row.body, savedAt: row.savedAt, chars: row.body.length } : null;
+}
+
+/** Back to an earlier version (the current one is kept as a version first, so a restore can be undone). */
+export function restoreNoteVersion(userId: number, id: string, versionId: number): Note | null {
+  const version = noteVersion(userId, id, versionId);
+  const current = getNote(userId, id);
+  if (!version || !current) return null;
+  keepVersion(userId, current, true);
+  return updateNote(userId, id, { title: version.title, body: version.body }, { keep: false });
+}
+
+/** Patch whichever fields were sent; always bumps updatedAt. Returns null if
+ *  the note doesn't exist. A change to the title or text keeps the version
+ *  before it (see keepVersion), unless `keep` is false. */
+export function updateNote(userId: number, id: string, body: SaveNoteBody, opts: { keep?: boolean } = {}): Note | null {
+  const before = getNote(userId, id);
+  if (!before) return null;
+  const changes = (body.title !== undefined && body.title !== before.title) || (body.body !== undefined && body.body !== before.body);
+  if (changes && opts.keep !== false) keepVersion(userId, before);
   const set: Record<string, unknown> = { updatedAt: sql`(unixepoch())` };
   if (body.title !== undefined) set.title = body.title;
   if (body.category !== undefined) set.category = body.category;

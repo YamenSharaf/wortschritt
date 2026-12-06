@@ -21,7 +21,7 @@ import { builtInIds, loadCheatsheets, loadExerciseSets } from "../content/loader
 import { latestRunsPerSet } from "../services/activity";
 import { getActivity, getMistakes, getSetHistory } from "../services/history";
 import { deleteImport, listImports, saveImport } from "../services/library";
-import { createNote, getNote, listNotes, removeNote, setNoteShared, updateNote } from "../services/notes";
+import { createNote, getNote, listNotes, noteVersion, noteVersions, removeNote, restoreNoteVersion, setNoteShared, updateNote } from "../services/notes";
 import { addAttachment, AttachmentError, attachmentText, removeAttachment } from "../services/attachments";
 import { lookupWord } from "../services/dict";
 import { getProgressSummary } from "../services/progress";
@@ -767,6 +767,39 @@ export function createMcpServer(user: AuthUser, origin = ""): McpServer {
       const n = setNoteShared(user.id, id, shared);
       if (!n) return fail(`No note "${id}". Use list_notes.`);
       return json({ id, shared: Boolean(n.shareToken), link: n.shareToken ? `${origin}/n/${n.shareToken}` : null });
+    },
+  );
+
+  tool(
+    "get_note_versions",
+    {
+      title: "A note's earlier versions",
+      description:
+        "Earlier versions of one of this user's notes (kept as it's edited, at most one per 10 minutes of editing), newest first: id, title, when, length. With version_id: that version's full text.",
+      inputSchema: { id: z.string().min(1), version_id: z.number().int().optional() },
+      annotations: READ,
+    },
+    async ({ id, version_id }) => {
+      if (version_id !== undefined) {
+        const v = noteVersion(user.id, id, version_id);
+        return v ? json(v) : fail(`No version ${version_id} of note "${id}". Use get_note_versions without version_id.`);
+      }
+      const list = noteVersions(user.id, id);
+      return list ? json(list) : fail(`No note "${id}". Use list_notes.`);
+    },
+  );
+
+  tool(
+    "restore_note_version",
+    {
+      title: "Restore an earlier version of a note",
+      description: "Put one of this user's notes back to an earlier version (title and text; its files stay). The current version is kept as a version first, so this can be undone. Only when the user asks for it.",
+      inputSchema: { id: z.string().min(1), version_id: z.number().int() },
+      annotations: WRITE,
+    },
+    async ({ id, version_id }) => {
+      const n = restoreNoteVersion(user.id, id, version_id);
+      return n ? json(n) : fail(`No version ${version_id} of note "${id}". Use get_note_versions.`);
     },
   );
 

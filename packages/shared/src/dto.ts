@@ -651,6 +651,18 @@ export const note = z.object({
 });
 export type Note = z.infer<typeof note>;
 
+/** An earlier version of a note: in a list without its text (`chars` says how long it was). */
+export const noteVersionSummary = z.object({
+  id: z.number().int(),
+  title: z.string(),
+  /** When the note looked like this. */
+  savedAt: z.number().int(),
+  chars: z.number().int(),
+});
+export type NoteVersionSummary = z.infer<typeof noteVersionSummary>;
+export const noteVersion = noteVersionSummary.extend({ body: z.string() });
+export type NoteVersion = z.infer<typeof noteVersion>;
+
 /** A note as anyone with its link sees it: read-only, no owner, no category. */
 export const publicNote = z.object({
   title: z.string(),

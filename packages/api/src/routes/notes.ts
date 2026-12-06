@@ -1,13 +1,16 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
-import { createNoteBody, note, saveNoteBody } from "@mdb/shared";
+import { createNoteBody, note, noteVersion, noteVersionSummary, saveNoteBody } from "@mdb/shared";
 import { requireAuth } from "../auth/session";
 import {
   createNote,
   getNote,
   listNotes,
+  noteVersion as findVersion,
+  noteVersions,
   removeNote,
+  restoreNoteVersion,
   setNoteShared,
   updateNote,
 } from "../services/notes";
@@ -91,6 +94,25 @@ export async function notesRoutes(app: FastifyInstance) {
       },
     });
   }
+
+  // Earlier versions: the list (newest first), one with its text, and going back to one.
+  const versionParams = z.object({ id: z.string().min(1), version: z.coerce.number().int() });
+  const notFound = z.object({ error: z.string() });
+  r.get(
+    "/api/notes/:id/versions",
+    { preHandler: requireAuth, schema: { tags: ["notes"], params: z.object({ id: z.string().min(1) }), response: { 200: z.array(noteVersionSummary), 404: notFound } } },
+    async (req, reply) => noteVersions(req.user!.id, req.params.id) ?? reply.code(404).send({ error: "note not found" }),
+  );
+  r.get(
+    "/api/notes/:id/versions/:version",
+    { preHandler: requireAuth, schema: { tags: ["notes"], params: versionParams, response: { 200: noteVersion, 404: notFound } } },
+    async (req, reply) => findVersion(req.user!.id, req.params.id, req.params.version) ?? reply.code(404).send({ error: "version not found" }),
+  );
+  r.post(
+    "/api/notes/:id/versions/:version/restore",
+    { preHandler: requireAuth, schema: { tags: ["notes"], params: versionParams, response: { 200: note, 404: notFound } } },
+    async (req, reply) => restoreNoteVersion(req.user!.id, req.params.id, req.params.version) ?? reply.code(404).send({ error: "version not found" }),
+  );
 
   r.delete(
     "/api/notes/:id",

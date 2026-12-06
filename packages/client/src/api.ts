@@ -25,6 +25,8 @@ import type {
   Note,
   NoteAttachment,
   PublicNote,
+  NoteVersion,
+  NoteVersionSummary,
   ProgressSummary,
   SaveNoteBody,
   RunSummary,
@@ -400,6 +402,12 @@ export function createApi(o: ClientOptions) {
       }),
     removeAttachment: (id: string) =>
       req<{ ok: true }>(`/api/attachments/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    /** A note's earlier versions, newest first (without their text). */
+    noteVersions: (id: string) => req<NoteVersionSummary[]>(`/api/notes/${encodeURIComponent(id)}/versions`),
+    noteVersion: (id: string, version: number) => req<NoteVersion>(`/api/notes/${encodeURIComponent(id)}/versions/${version}`),
+    /** Back to an earlier version (the current one is kept as a version first). */
+    restoreNoteVersion: (id: string, version: number) =>
+      req<Note>(`/api/notes/${encodeURIComponent(id)}/versions/${version}/restore`, { method: "POST" }),
     /** Share a note by link (keeps the link if it's shared already); the note comes back with its `shareToken`. */
     shareNote: (id: string) => req<Note>(`/api/notes/${encodeURIComponent(id)}/share`, { method: "POST" }),
     /** Stop sharing: the link stops working. */

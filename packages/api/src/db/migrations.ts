@@ -935,6 +935,27 @@ export const migrations: Migration[] = [
       `);
     },
   },
+  {
+    version: 27,
+    // A note's earlier versions (title and text as they were), kept as it's
+    // edited (at most one per 10 minutes of editing, and before a restore),
+    // to look back at and restore.
+    name: "note-versions",
+    up(db) {
+      db.exec(`
+        CREATE TABLE note_versions (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          note_id TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+          title TEXT NOT NULL,
+          body TEXT NOT NULL,
+          saved_at INTEGER NOT NULL,
+          created_at INTEGER NOT NULL DEFAULT (unixepoch())
+        );
+        CREATE INDEX idx_note_versions_note ON note_versions(note_id, id);
+      `);
+    },
+  },
 ];
 
 export const LATEST_VERSION = migrations[migrations.length - 1]!.version;

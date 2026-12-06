@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { NOTE_FONT_SIZE, preferences } from "@mdb/client";
 import { useNoteEditor, usePreference, type NoteSaveState } from "@mdb/client/react";
 import { NoteAttachments } from "../components/NoteAttachments";
+import { NoteHistory } from "../components/NoteHistory";
 import { TapToTranslate } from "../components/TapToTranslate";
-import { CheckIcon, ChevronLeftIcon, CopyIcon, LinkIcon, SheetsIcon, SparklesIcon } from "../components/icons";
+import { CheckIcon, ChevronLeftIcon, ClockIcon, CopyIcon, LinkIcon, SheetsIcon, SparklesIcon } from "../components/icons";
 import { api } from "../lib/api";
 import { useState } from "react";
 import { btn } from "../components/ui";
@@ -27,6 +28,7 @@ const { min: MIN_FONT, max: MAX_FONT } = NOTE_FONT_SIZE;
 export function NoteEditor() {
   const { id } = useParams();
   const note = useNoteEditor(id!);
+  const [history, setHistory] = useState(false);
   const { title, category, body, mode, saveState, categories, aiBusy, savingSheet, undoBody } = note;
   const aiError = note.error;
   const navigate = useNavigate();
@@ -65,6 +67,7 @@ export function NoteEditor() {
 
   return (
     <div>
+      {history && <NoteHistory noteId={id!} onRestore={note.restore} onClose={() => setHistory(false)} />}
       <div className="flex items-center justify-between gap-3">
         <Link to="/notes" className="inline-flex items-center gap-1 text-sm font-medium text-ink-muted hover:text-ink">
           <ChevronLeftIcon className="h-4 w-4" />
@@ -72,6 +75,10 @@ export function NoteEditor() {
         </Link>
         <div className="flex items-center gap-3">
           <SaveIndicator state={saveState} />
+          <button type="button" onClick={() => setHistory(true)} className="inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-sm font-medium text-ink-muted hover:text-ink">
+            <ClockIcon className="h-4 w-4" />
+            History
+          </button>
           <ShareButton note={note} />
         </div>
       </div>

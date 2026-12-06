@@ -177,6 +177,19 @@ export const noteAttachments = sqliteTable("note_attachments", {
     .default(sql`(unixepoch())`),
 });
 
+/** A note's earlier versions (migration 27): the title and text as they were at `savedAt`. */
+export const noteVersions = sqliteTable("note_versions", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  userId: integer("user_id").notNull(),
+  noteId: text("note_id").notNull(),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  savedAt: integer("saved_at").notNull(),
+  createdAt: integer("created_at")
+    .notNull()
+    .default(sql`(unixepoch())`),
+});
+
 /**
  * Content added at runtime via the import screen. Git-versioned JSON in
  * CONTENT_DIR is the other source; the API merges both.
