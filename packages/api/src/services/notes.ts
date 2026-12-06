@@ -52,7 +52,8 @@ const VERSIONS_KEPT = 200;
  */
 function keepVersion(userId: number, before: Note, always = false) {
   const v = schema.noteVersions;
-  if (!before.title.trim() && !before.body.trim()) return;
+  // An empty text isn't worth going back to.
+  if (!before.body.trim()) return;
   if (!always) {
     const recent = db
       .select({ id: v.id })

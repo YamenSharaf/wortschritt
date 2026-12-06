@@ -4,6 +4,7 @@ import { NOTE_FONT_SIZE, preferences } from "@mdb/client";
 import { useNoteEditor, usePreference, type NoteSaveState } from "@mdb/client/react";
 import { NoteAttachments } from "../components/NoteAttachments";
 import { NoteHistory } from "../components/NoteHistory";
+import { MarkdownEditor } from "../components/MarkdownEditor";
 import { TapToTranslate } from "../components/TapToTranslate";
 import { CheckIcon, ChevronLeftIcon, ClockIcon, CopyIcon, LinkIcon, SheetsIcon, SparklesIcon } from "../components/icons";
 import { api } from "../lib/api";
@@ -171,14 +172,11 @@ export function NoteEditor() {
 
       <div className="mt-3">
         {mode === "write" ? (
-          <textarea
+          <MarkdownEditor
             value={body}
-            onChange={(e) => note.setBody(e.target.value)}
-            style={{ fontSize }}
-            placeholder={
-              "Write your notes here. Markdown works:\n\n# Heading\n- point one\n- **bold** and `code`\n\n| der | die | das |\n| --- | --- | --- |"
-            }
-            className="min-h-[60vh] w-full resize-y rounded-card border border-line bg-surface p-4 font-note leading-relaxed outline-none focus:border-focus "
+            onChange={note.setBody}
+            fontSize={fontSize}
+            placeholder={"Write your notes here. Markdown works, and the buttons above help:\n\n# Heading\n- point one\n- **bold** and `code`"}
           />
         ) : (
           <div
