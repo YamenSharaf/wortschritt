@@ -6,8 +6,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      // Dev: forward API calls to the Fastify server.
-      "/api": "http://localhost:3000",
+      // Dev: forward API calls (and live note editing's WebSockets) to the Fastify server.
+      "/api": { target: "http://localhost:3000", ws: true },
     },
   },
   build: {

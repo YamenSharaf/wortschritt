@@ -74,10 +74,15 @@ export type NoteSaveState = "idle" | "saving" | "saved" | "error";
  * up by the AI (with undo), saved as a cheat sheet, or deleted. An existing
  * note opens in preview, a blank one for writing.
  */
-export function useNoteEditor(id: string, opts: { liveBody?: boolean } = {}) {
+export function useNoteEditor(id: string, opts: { liveWhenEditable?: boolean } = {}) {
   const api = useApi();
-  /** The text is edited live (shared over a live connection that saves it): only the title and category are saved here. */
-  const liveBody = Boolean(opts.liveBody);
+  const [editToken, setEditToken] = useState<string | null>(null);
+  /**
+   * The text is edited live (shared over a live connection that saves it,
+   * while the note has an edit link and this editor takes part): only the
+   * title and category are saved here.
+   */
+  const liveBody = Boolean(opts.liveWhenEditable && editToken);
   const loaded = useAsync(() => api.note(id), [id]);
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
@@ -107,7 +112,8 @@ export function useNoteEditor(id: string, opts: { liveBody?: boolean } = {}) {
       setMode(loaded.data.body.trim() ? "preview" : "write");
       setAttachments(loaded.data.attachments ?? []);
       setShareToken(loaded.data.shareToken ?? null);
-      saved.current = JSON.stringify([loaded.data.title, loaded.data.category, liveBody ? null : loaded.data.body]);
+      setEditToken(loaded.data.editToken ?? null);
+      saved.current = JSON.stringify([loaded.data.title, loaded.data.category, opts.liveWhenEditable && loaded.data.editToken ? null : loaded.data.body]);
       ready.current = true;
     }
   }, [loaded]);
@@ -220,6 +226,28 @@ export function useNoteEditor(id: string, opts: { liveBody?: boolean } = {}) {
       } catch {
         setError("Couldn't restore that version. Check the connection.");
         return false;
+      }
+    },
+    /** Editable by link, live: that link's code (api.noteEditUrl), or null. */
+    editToken,
+    /** The text is edited live here (see liveWhenEditable): the editor takes it from the live connection. */
+    live: liveBody,
+    /** Let others edit by link, or withdraw the link (needs the server; a failure shows in `error`). */
+    async setEditable(on: boolean): Promise<string | null> {
+      setError(null);
+      setSharing(true);
+      try {
+        const n = on ? await api.allowNoteEditing(id) : await api.stopNoteEditing(id);
+        // Switching between live and not: what's saved now is the server's.
+        saved.current = JSON.stringify([n.title, n.category, opts.liveWhenEditable && n.editToken ? null : n.body]);
+        setBody(n.body);
+        setEditToken(n.editToken ?? null);
+        return n.editToken ?? null;
+      } catch {
+        setError(on ? "Couldn't make an edit link. Check the connection." : "Couldn't withdraw the edit link. Check the connection.");
+        return editToken;
+      } finally {
+        setSharing(false);
       }
     },
     /** Shared by link: the code for its public address (api.noteShareUrl), or null. */

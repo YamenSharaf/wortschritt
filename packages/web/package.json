@@ -30,6 +30,10 @@
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-router-dom": "^7.1.1",
+    "y-codemirror.next": "^0.3.6",
+    "y-protocols": "^1.0.7",
+    "y-websocket": "^3.1.0",
+    "yjs": "^13.6.33",
     "zod": "^3.24.1"
   },
   "devDependencies": {

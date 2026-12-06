@@ -11,6 +11,7 @@ import {
   noteVersions,
   removeNote,
   restoreNoteVersion,
+  setNoteEditable,
   setNoteShared,
   updateNote,
 } from "../services/notes";
@@ -89,6 +90,25 @@ export async function notesRoutes(app: FastifyInstance) {
       },
       handler: async (req, reply) => {
         const n = setNoteShared(req.user!.id, req.params.id, shared);
+        if (!n) return reply.code(404).send({ error: "note not found" });
+        return n;
+      },
+    });
+  }
+
+  // Editable by link, live (a code of its own) / not any more (guests are sent away).
+  for (const [method, editable] of [["POST", true], ["DELETE", false]] as const) {
+    r.route({
+      method,
+      url: "/api/notes/:id/edit-link",
+      preHandler: requireAuth,
+      schema: {
+        tags: ["notes"],
+        params: z.object({ id: z.string().min(1) }),
+        response: { 200: note, 404: z.object({ error: z.string() }) },
+      },
+      handler: async (req, reply) => {
+        const n = setNoteEditable(req.user!.id, req.params.id, editable);
         if (!n) return reply.code(404).send({ error: "note not found" });
         return n;
       },

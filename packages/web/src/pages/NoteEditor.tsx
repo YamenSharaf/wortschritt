@@ -1,10 +1,12 @@
 import Markdown from "markdown-to-jsx";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { NOTE_FONT_SIZE, preferences } from "@mdb/client";
-import { useNoteEditor, usePreference, type NoteSaveState } from "@mdb/client/react";
+import { useAuth, useNoteEditor, usePreference, type NoteSaveState } from "@mdb/client/react";
 import { NoteAttachments } from "../components/NoteAttachments";
 import { NoteHistory } from "../components/NoteHistory";
 import { MarkdownEditor } from "../components/MarkdownEditor";
+import { LivePeers } from "../components/LivePeers";
+import { useLiveText } from "../lib/live";
 import { TapToTranslate } from "../components/TapToTranslate";
 import { CheckIcon, ChevronLeftIcon, ClockIcon, CopyIcon, LinkIcon, SheetsIcon, SparklesIcon } from "../components/icons";
 import { api } from "../lib/api";
@@ -28,8 +30,11 @@ const { min: MIN_FONT, max: MAX_FONT } = NOTE_FONT_SIZE;
 
 export function NoteEditor() {
   const { id } = useParams();
-  const note = useNoteEditor(id!);
+  const note = useNoteEditor(id!, { liveWhenEditable: true });
   const [history, setHistory] = useState(false);
+  // With an edit link, the text is edited live (with anyone who has the link).
+  const { user } = useAuth();
+  const live = useLiveText(note.live ? `note/${id}` : null, user?.username ?? "You");
   const { title, category, body, mode, saveState, categories, aiBusy, savingSheet, undoBody } = note;
   const aiError = note.error;
   const navigate = useNavigate();
@@ -134,7 +139,7 @@ export function NoteEditor() {
           </FontBtn>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {undoBody !== null && (
+          {undoBody !== null && !note.live && (
             <button
               type="button"
               onClick={note.undoCleanUp}
@@ -146,7 +151,8 @@ export function NoteEditor() {
           <button
             type="button"
             onClick={() => void note.cleanUp()}
-            disabled={aiBusy || !body.trim()}
+            disabled={aiBusy || !body.trim() || note.live}
+            title={note.live ? "Not while the note is edited live" : undefined}
             className={`${btn.secondary} ${btn.sm}`}
           >
             {!aiBusy && <SparklesIcon className="h-4 w-4" />}
@@ -176,6 +182,8 @@ export function NoteEditor() {
             value={body}
             onChange={note.setBody}
             fontSize={fontSize}
+            live={note.live ? (live.live ?? undefined) : undefined}
+            toolbarEnd={note.live ? <LivePeers status={live.status} peers={live.peers} /> : undefined}
             placeholder={"Write your notes here. Markdown works, and the buttons above help:\n\n# Heading\n- point one\n- **bold** and `code`"}
           />
         ) : (
@@ -295,10 +303,10 @@ function ShareButton({ note }: { note: ReturnType<typeof useNoteEditor> }) {
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className={`inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-sm font-medium ${note.shareToken ? "text-brand-ink" : "text-ink-muted hover:text-ink"}`}
+        className={`inline-flex items-center gap-1.5 rounded-control px-2 py-1 text-sm font-medium ${note.shareToken || note.editToken ? "text-brand-ink" : "text-ink-muted hover:text-ink"}`}
       >
         <LinkIcon className="h-4 w-4" />
-        {note.shareToken ? "Shared" : "Share"}
+        {note.shareToken || note.editToken ? "Shared" : "Share"}
       </button>
       {open && (
         <div className="ws-sheet absolute right-0 top-full z-20 mt-2 w-80 space-y-3 p-4 text-sm">
@@ -332,7 +340,47 @@ function ShareButton({ note }: { note: ReturnType<typeof useNoteEditor> }) {
               </button>
             </>
           )}
+          <EditLink note={note} copy={copy} copied={copied} />
         </div>
+      )}
+    </div>
+  );
+}
+
+/** Editing together: an edit link of its own, for anyone to edit the text live with you (until withdrawn). */
+function EditLink({ note, copy, copied }: { note: ReturnType<typeof useNoteEditor>; copy: (url: string) => Promise<void>; copied: boolean }) {
+  const link = note.editToken ? new URL(api.noteEditUrl(note.editToken), window.location.origin).href : null;
+  return (
+    <div className="space-y-2 border-t border-line pt-3">
+      <p className="font-medium">Edit together</p>
+      {link ? (
+        <>
+          <p className="text-ink-muted">Anyone with this link can edit the text with you, live. Earlier versions stay in History.</p>
+          <div className="flex gap-2">
+            <input readOnly value={link} onFocus={(e) => e.target.select()} className="input min-w-0 flex-1 text-xs" aria-label="Edit link" />
+            <button type="button" onClick={() => void copy(link)} className={`${btn.secondary} ${btn.sm}`} aria-label="Copy the edit link">
+              {copied ? <CheckIcon className="h-4 w-4" /> : <CopyIcon className="h-4 w-4" />}
+            </button>
+          </div>
+          <button type="button" disabled={note.sharing} onClick={() => void note.setEditable(false)} className="text-sm font-medium text-danger hover:underline">
+            Withdraw the edit link
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="text-ink-muted">A separate link that lets someone edit the text with you, live, without signing in.</p>
+          <button
+            type="button"
+            disabled={note.sharing}
+            onClick={async () => {
+              const token = await note.setEditable(true);
+              if (token) void copy(new URL(api.noteEditUrl(token), window.location.origin).href);
+            }}
+            className={`${btn.secondary} ${btn.sm}`}
+          >
+            Make an edit link and copy it
+          </button>
+        </>
       )}
     </div>
   );

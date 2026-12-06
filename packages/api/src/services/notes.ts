@@ -10,7 +10,7 @@ const owned = (userId: number, id: string) =>
 
 /** Strip the owner column from API results, and add the note's files. */
 function toNote(
-  { userId: _owner, ...note }: typeof schema.notes.$inferSelect,
+  { userId: _owner, ydoc: _live, ...note }: typeof schema.notes.$inferSelect,
   attachments: Note["attachments"] = [],
 ): Note {
   return { ...note, attachments };
@@ -96,10 +96,21 @@ export function restoreNoteVersion(userId: number, id: string, versionId: number
   return updateNote(userId, id, { title: version.title, body: version.body }, { keep: false });
 }
 
+/**
+ * Told when a note's text changes other than by live editing (the web, the
+ * app's sync, a restore, an agent), so live editors see it too.
+ */
+const bodyListeners = new Set<(userId: number, id: string, body: string) => void>();
+export function onNoteBody(fn: (userId: number, id: string, body: string) => void): () => void {
+  bodyListeners.add(fn);
+  return () => void bodyListeners.delete(fn);
+}
+
 /** Patch whichever fields were sent; always bumps updatedAt. Returns null if
  *  the note doesn't exist. A change to the title or text keeps the version
- *  before it (see keepVersion), unless `keep` is false. */
-export function updateNote(userId: number, id: string, body: SaveNoteBody, opts: { keep?: boolean } = {}): Note | null {
+ *  before it (see keepVersion), unless `keep` is false. `live`: the change
+ *  comes from live editing (which has it already). */
+export function updateNote(userId: number, id: string, body: SaveNoteBody, opts: { keep?: boolean; live?: boolean } = {}): Note | null {
   const before = getNote(userId, id);
   if (!before) return null;
   const changes = (body.title !== undefined && body.title !== before.title) || (body.body !== undefined && body.body !== before.body);
@@ -109,7 +120,55 @@ export function updateNote(userId: number, id: string, body: SaveNoteBody, opts:
   if (body.category !== undefined) set.category = body.category;
   if (body.body !== undefined) set.body = body.body;
   db.update(schema.notes).set(set).where(owned(userId, id)).run();
+  if (!opts.live && body.body !== undefined && body.body !== before.body) for (const fn of bodyListeners) fn(userId, id, body.body);
   return getNote(userId, id);
+}
+
+/**
+ * Edit by link (a new long random code, unless it's editable already) or stop
+ * (the code is gone: guests editing now are disconnected, and the old link
+ * never comes back). Returns the note, or null if it isn't theirs.
+ */
+const editOffListeners = new Set<(id: string) => void>();
+export function onNoteEditOff(fn: (id: string) => void): () => void {
+  editOffListeners.add(fn);
+  return () => void editOffListeners.delete(fn);
+}
+export function setNoteEditable(userId: number, id: string, editable: boolean): Note | null {
+  const note = getNote(userId, id);
+  if (!note) return null;
+  if (editable === Boolean(note.editToken)) return note;
+  db.update(schema.notes)
+    .set({ editToken: editable ? randomBytes(24).toString("base64url") : null })
+    .where(owned(userId, id))
+    .run();
+  if (!editable) for (const fn of editOffListeners) fn(id);
+  return getNote(userId, id);
+}
+
+/** The note an edit link opens (its owner and id), or null if it isn't editable by link (any more). */
+export function editableNote(token: string): { userId: number; id: string; title: string; updatedAt: number } | null {
+  if (token.length < 16) return null;
+  const row = db
+    .select({ userId: schema.notes.userId, id: schema.notes.id, title: schema.notes.title, updatedAt: schema.notes.updatedAt })
+    .from(schema.notes)
+    .where(eq(schema.notes.editToken, token))
+    .get();
+  return row ?? null;
+}
+
+/** What live editing starts from: the text, and the shared document's state when there is one. */
+export function liveState(userId: number, id: string): { body: string; ydoc: Buffer | null } | null {
+  const row = db.select({ body: schema.notes.body, ydoc: schema.notes.ydoc }).from(schema.notes).where(owned(userId, id)).get();
+  return row ? { body: row.body, ydoc: row.ydoc ?? null } : null;
+}
+
+/** Save what live editing made: the text (as an edit, with versions) and the shared document's state (not an edit). */
+export function saveLive(userId: number, id: string, body: string, ydoc: Uint8Array): void {
+  const note = getNote(userId, id);
+  if (!note) return;
+  if (note.body !== body) updateNote(userId, id, { body }, { live: true });
+  db.update(schema.notes).set({ ydoc: Buffer.from(ydoc) }).where(owned(userId, id)).run();
 }
 
 /**

@@ -289,6 +289,27 @@ computes, like the web does with HTML; it keeps no business logic.
   `/api/public/notes/:code/attachments/:id`, with `x-robots-tag: noindex`.
   No owner, category or byline is sent; the page renders no HTML from the
   text. MCP: `share_note`.
+- Note versions: `note_versions` (migration 27). `updateNote` keeps the
+  version before a change to the title or text, at most one per 10 minutes
+  of editing, none empty or twice the same, the newest 200 per note; a
+  restore keeps the current one first. `GET /api/notes/:id/versions[/:v]`,
+  `POST .../versions/:v/restore`; web: History in the note editor. MCP:
+  `get_note_versions`, `restore_note_version`.
+- Live editing (web): with an edit link (`notes.edit_token`, migration 28,
+  `POST|DELETE /api/notes/:id/edit-link`), the owner's web editor and anyone
+  at `/e/<code>` share the text live: one Yjs document per open note
+  (`services/collab.ts`) over WebSocket in y-websocket's protocol (sync and
+  awareness), at `/api/collab/note/:id` (signed in, and only from this app's
+  own pages: browsers send cookies with any site's WebSocket) and
+  `/api/collab/edit/:code`. The text stays Markdown: saved to the note a
+  second after each change (with versions), the document's state kept in
+  `notes.ydoc` so reconnecting editors carry on rather than duplicate; edits
+  made elsewhere (the app, a restore, an agent) go in as the smallest change
+  (`onNoteBody`). Withdrawing the link closes guests with 4403 (y-websocket
+  then stops retrying). The editor (`MarkdownEditor`, CodeMirror 6) binds
+  with y-codemirror.next; `useNoteEditor({ liveWhenEditable })` then saves
+  only the title and category. The app keeps its own editor (plain saves,
+  merged in).
 - Stories: `stories` table (`services/stories.ts`, `routes/stories.ts`),
   private per user; `data` is a validated `story` (Markdown body, glossary,
   questions as exercise items — `checkItems` gives them the exercise-set

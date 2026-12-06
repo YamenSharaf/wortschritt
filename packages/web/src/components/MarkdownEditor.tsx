@@ -14,8 +14,9 @@ import { tags as t } from "@lezer/highlight";
  *
  * Without `live` the text is `value` and changes go to `onChange`. With
  * `live` (an extension that keeps the text in step with others, e.g. a
- * shared document) that extension owns the text: `value` is only shown until
- * it arrives, and `onChange` still hears every change (for the preview).
+ * shared document, and that document's text now) the shared text is the
+ * text: the editor starts from it, `value` is ignored, and `onChange` still
+ * hears every change (for the preview).
  */
 export function MarkdownEditor({
   value,
@@ -29,7 +30,7 @@ export function MarkdownEditor({
   onChange: (text: string) => void;
   fontSize: number;
   placeholder?: string;
-  live?: Extension;
+  live?: { extension: Extension; text: () => string };
   /** Shown at the end of the toolbar (e.g. who else is here). */
   toolbarEnd?: ReactNode;
 }) {
@@ -43,9 +44,10 @@ export function MarkdownEditor({
     const v = new EditorView({
       parent: host.current!,
       state: EditorState.create({
-        doc: live ? "" : value,
+        // Live: exactly the shared text as it is now (the binding only carries changes from here on).
+        doc: live ? live.text() : value,
         extensions: [
-          live ?? history(),
+          live ? live.extension : history(),
           markdown({ base: markdownLanguage, completeHTMLTags: false }),
           syntaxHighlighting(highlight),
           EditorView.lineWrapping,

@@ -648,6 +648,8 @@ export const note = z.object({
   attachments: z.array(noteAttachment).optional(),
   /** Shared by link: the code at the end of its public address (/n/<code>), or null. */
   shareToken: z.string().nullable().optional(),
+  /** Editable by link (/e/<code>, live, for anyone with it), or null. */
+  editToken: z.string().nullable().optional(),
 });
 export type Note = z.infer<typeof note>;
 

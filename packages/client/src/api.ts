@@ -412,6 +412,14 @@ export function createApi(o: ClientOptions) {
     shareNote: (id: string) => req<Note>(`/api/notes/${encodeURIComponent(id)}/share`, { method: "POST" }),
     /** Stop sharing: the link stops working. */
     unshareNote: (id: string) => req<Note>(`/api/notes/${encodeURIComponent(id)}/share`, { method: "DELETE" }),
+    /** Let anyone with a link edit the note live (keeps the link if there is one); the note comes back with its `editToken`. */
+    allowNoteEditing: (id: string) => req<Note>(`/api/notes/${encodeURIComponent(id)}/edit-link`, { method: "POST" }),
+    /** Withdraw the edit link: guests editing now are sent away. */
+    stopNoteEditing: (id: string) => req<Note>(`/api/notes/${encodeURIComponent(id)}/edit-link`, { method: "DELETE" }),
+    /** A note's edit link (relative on the web). */
+    noteEditUrl: (token: string) => url(`/e/${encodeURIComponent(token)}`),
+    /** A note editable by link: its title (the text comes over the live connection). */
+    editableNote: (token: string) => req<{ title: string; updatedAt: number }>(`/api/public/edit/${encodeURIComponent(token)}`),
     /** A shared note's public address (relative on the web: add the page's origin). */
     noteShareUrl: (token: string) => url(`/n/${encodeURIComponent(token)}`),
     /** A note shared by link, as anyone with it sees it (no sign-in). */

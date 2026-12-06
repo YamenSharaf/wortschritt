@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import { publicNote } from "@mdb/shared";
-import { publicAttachmentFile, publicNote as findPublicNote } from "../services/notes";
+import { editableNote, publicAttachmentFile, publicNote as findPublicNote } from "../services/notes";
 import { sendAttachment } from "./attachments";
 
 const failure = z.object({ error: z.string() });
@@ -26,6 +26,24 @@ export async function publicNotesRoutes(app: FastifyInstance) {
       // Live: always the note as it is now.
       reply.header("cache-control", "no-store");
       return note;
+    },
+  );
+
+  // A note editable by link: its title (the text comes live, over /api/collab/edit/:code).
+  r.get(
+    "/api/public/edit/:token",
+    {
+      schema: {
+        tags: ["notes"],
+        params: z.object({ token: z.string().min(1).max(100) }),
+        response: { 200: z.object({ title: z.string(), updatedAt: z.number().int() }), 404: failure },
+      },
+    },
+    async (req, reply) => {
+      const note = editableNote(req.params.token);
+      if (!note) return reply.code(404).send({ error: "This note can't be edited by link (any more)." });
+      reply.header("cache-control", "no-store");
+      return { title: note.title, updatedAt: note.updatedAt };
     },
   );
 

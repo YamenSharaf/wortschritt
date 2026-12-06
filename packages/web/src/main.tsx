@@ -29,6 +29,7 @@ import { NoteEditor } from "./pages/NoteEditor";
 import { NotesPage } from "./pages/Notes";
 import { OAuthConsent } from "./pages/OAuthConsent";
 import { PublicNote } from "./pages/PublicNote";
+import { PublicEdit } from "./pages/PublicEdit";
 import { SeriesPage } from "./pages/SeriesPage";
 import { SettingsPage } from "./pages/Settings";
 import { StoriesPage } from "./pages/Stories";
@@ -42,6 +43,8 @@ const router = createBrowserRouter([
   { path: "/oauth/authorize", element: <OAuthConsent /> },
   // A note shared by link: for anyone, no sign-in.
   { path: "/n/:token", element: <PublicNote /> },
+  // A note editable by link: live, for anyone with it.
+  { path: "/e/:token", element: <PublicEdit /> },
   {
     path: "/",
     element: <App />,

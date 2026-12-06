@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { blob, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import type { ExerciseItem, FavoriteKind, Series, Settings, Story, StorySpot, WordDetails } from "@mdb/shared";
 
 /** Per-user settings blob (one row per user). */
@@ -156,6 +156,10 @@ export const notes = sqliteTable("notes", {
   body: text("body").notNull().default(""),
   /** Shared by link: the link's code, or null (migration 26). */
   shareToken: text("share_token"),
+  /** Editable by link: that link's code, or null (migration 28). */
+  editToken: text("edit_token"),
+  /** The live shared document's state (Yjs update), while it's been edited live. */
+  ydoc: blob("ydoc", { mode: "buffer" }),
   createdAt: integer("created_at")
     .notNull()
     .default(sql`(unixepoch())`),

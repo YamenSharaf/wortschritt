@@ -956,6 +956,20 @@ export const migrations: Migration[] = [
       `);
     },
   },
+  {
+    version: 28,
+    // Editing together: a note's edit link (its own long random code, apart
+    // from the read-only link), and the live shared document's state (Yjs),
+    // kept so editors who reconnect after a restart carry on, not duplicate.
+    name: "note-live-editing",
+    up(db) {
+      db.exec(`
+        ALTER TABLE notes ADD COLUMN edit_token TEXT;
+        ALTER TABLE notes ADD COLUMN ydoc BLOB;
+        CREATE UNIQUE INDEX idx_notes_edit_token ON notes(edit_token) WHERE edit_token IS NOT NULL;
+      `);
+    },
+  },
 ];
 
 export const LATEST_VERSION = migrations[migrations.length - 1]!.version;
